@@ -24,9 +24,15 @@ class BaseLedStripDriver(abc.ABC):
         # the 'animations' key is a list that looks like:
         #
         #   [ 'paused', { 'rainbow': { 'brightness': 0.5 } } ]
-        self.anim_list = []   
+        self.anim_list = []
         self.last_gcode_state = None
         self.anim_watcher = None
+
+        if self.n_leds < 1:
+            # With 0 leds there is nothing to animate and the animation code would crash
+            # Keep the driver so the GPIOs still work
+            logger.warning(f"LED strip configured with {self.n_leds} LEDs, animations disabled")
+            return
 
         for anim in self.config.get('animations', DEFAULT_ANIMATIONS):
             if type(anim) == str and ANIMATIONS.get(anim, None):
@@ -49,7 +55,8 @@ class BaseLedStripDriver(abc.ABC):
         if self.anim_task:
             self.anim_task.cancel()
             self.anim_task = None
-        self.anim_watcher.cancel()
+        if self.anim_watcher:
+            self.anim_watcher.cancel()
 
     async def anim_watcher_task(self):
         with self.daemon.mqtt.report_messages() as report_queue:
