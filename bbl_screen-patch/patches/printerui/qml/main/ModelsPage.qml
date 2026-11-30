@@ -8,6 +8,7 @@ import ".."
 import "../models"
 import "qrc:/uibase/qml/widgets"
 import "../X1Plus.js" as X1Plus
+import "../models/UsbMeta.js" as UsbMeta
 
 BaseTabPage {
     property bool hadVisible: false
@@ -156,7 +157,7 @@ BaseTabPage {
             return usbMetaCache[fullPath];
         var meta = { thumbnail: "", timeEstimate: 0, weightEstimate: 0.0 };
         try {
-            meta = JSON.parse(X1PlusNative.parseGcodeMetadata(fullPath));
+            meta = UsbMeta.parse(fullPath);
         } catch(e) {}
         usbMetaCache[fullPath] = meta;
         return meta;

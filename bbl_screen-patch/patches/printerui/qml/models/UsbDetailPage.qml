@@ -248,11 +248,13 @@ Item {
                 return slotMap.map(function(di) { if (di < 0) return -1; var t = selectedTrays[di]; return t ? t.index : 0; });
             return selectedTrays.map(function(t) { return t ? t.index : 0; });
         })();
+        // A file with just one plate sliced can be plate 6, so use the real number and not the spot in the list
+        var plateNum = (currentPlateData && currentPlateData.plateNum) || selectedPlate;
         // Same fields the SD card page sends. Sending bed_type "auto" made the printer think it was a cool plate
         printClicked(is3mf ? {
             command: "project_file",
-            param: "Metadata/plate_" + selectedPlate + ".gcode",
-            plate: selectedPlate - 1,
+            param: "Metadata/plate_" + plateNum + ".gcode",
+            plate: plateNum - 1,
             url: "file://" + path,
             subtask_name: baseName(path),
             timelapse: timelapse, bed_leveling: bedLeveling, flow_cali: flowCali,
