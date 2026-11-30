@@ -771,7 +771,7 @@ int CProtocal_send_mcu_packet_override(CProtocal *_this, void *payload, size_t p
             int slot_id_out = old_map->dest[i] & 3;
             
             /* recompute the destination AMS ID */
-            if (old_map->dest[i] == 0xFE) {
+            if (old_map->dest[i] == 0xFE || old_map->dest[i] == 0xFF) {
                 ams_id_out = 0xFF;
                 slot_id_out = 0x00;
             } else if (ams_id_out < 4) {
