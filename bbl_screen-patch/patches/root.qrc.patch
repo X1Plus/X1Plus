@@ -102,9 +102,12 @@
  <file>printerui/image/feed.png</file>
  <file>printerui/image/frame.svg</file>
  <file>printerui/image/gcode.png</file>
-@@ -178,6 +226,9 @@
+@@ -178,6 +226,12 @@
  <file>printerui/qml/models/ModelInfoBar.qml</file>
  <file>printerui/qml/models/ModelListPage.qml</file>
++<file>printerui/qml/models/UsbDetailPage.qml</file>
++<file>printerui/qml/models/UsbListPage.qml</file>
++<file>printerui/qml/models/UsbMeta.js</file>
  <file>printerui/qml/printer/AMSSettingPage.qml</file>
 +<file>printerui/qml/printer/BedMesh.qml</file>
 +<file>printerui/qml/printer/BedLevelDiag.qml</file>
@@ -112,7 +115,7 @@
  <file>printerui/qml/printer/AMSUseBootPage.qml</file>
  <file>printerui/qml/printer/AdjustPage.qml</file>
  <file>printerui/qml/printer/AutoRefillPage.qml</file>
-@@ -188,6 +239,8 @@
+@@ -188,6 +240,8 @@
  <file>printerui/qml/printer/Filament2Page.qml</file>
  <file>printerui/qml/printer/FilamentPad.qml</file>
  <file>printerui/qml/printer/FilamentPage.qml</file>
@@ -121,7 +124,7 @@
  <file>printerui/qml/printer/HealthMessage.qml</file>
  <file>printerui/qml/printer/OthersPage.qml</file>
  <file>printerui/qml/printer/PrintListener.qml</file>
-@@ -197,32 +250,45 @@
+@@ -197,32 +251,45 @@
  <file>printerui/qml/printer/PrintSkipPage.qml</file>
  <file>printerui/qml/printer/Sector.qml</file>
  <file>printerui/qml/printer/SelfTestPage.qml</file>
@@ -170,7 +173,7 @@
  <file>printerui/qml/wizard/Calibrate1Page.qml</file>
  <file>printerui/qml/wizard/CalibratePage.qml</file>
  <file>printerui/qml/wizard/CalibratingPage.qml</file>
-@@ -236,12 +302,36 @@
+@@ -236,12 +303,36 @@
  <file>printerui/qml/wizard/TermsPage.qml</file>
  <file>printerui/qml/wizard/WelcomePage.qml</file>
  <file>printerui/qml/wizard/WizardPage.qml</file>
@@ -207,7 +210,7 @@
  <file>printerui/text/error_texts.sv.json</file>
  <file>printerui/text/error_texts.zh-cn.json</file>
  <file>printerui/text/error_texts.zh-tw.json</file>
-@@ -260,6 +350,9 @@
+@@ -260,6 +351,9 @@
  <file>printerui/text/hms_texts.fr.json</file>
  <file>printerui/text/hms_texts.ja.json</file>
  <file>printerui/text/hms_texts.nl.json</file>
@@ -217,7 +220,7 @@
  <file>printerui/text/hms_texts.sv.json</file>
  <file>printerui/text/hms_texts.zh-cn.json</file>
  <file>printerui/text/hms_texts.zh-tw.json</file>
-@@ -296,3 +389,4 @@
+@@ -296,3 +390,4 @@
  <file>printerui/text/terms.zh-cn.txt</file>
  <file>qt-project.org/imports/QtQuick/VirtualKeyboard/Styles/bbl/style.qml</file>
  </qresource></RCC>
