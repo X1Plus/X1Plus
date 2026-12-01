@@ -33,7 +33,9 @@ class HTTPService():
         else:
             static_path = "/opt/x1plus/share/www"
         logger.info(f"x1plus httpd will serve from {static_path}")
-        self.app.add_routes([web.get('/hello', self.route_hello), web.get('/ws', self.route_websocket), web.static("/", static_path)])
+        # Show index.html when someone opens the printers ip in a browser. Without it they get a 403
+        index = Path(static_path) / "index.html"
+        self.app.add_routes([web.get('/', lambda request: web.FileResponse(index)), web.get('/hello', self.route_hello), web.get('/ws', self.route_websocket), web.static("/", static_path)])
     
     async def route_hello(self, request):
         return web.Response(text="Hello, world")
