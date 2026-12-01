@@ -1,4 +1,5 @@
 import os
+import ssl
 import subprocess
 import asyncio
 from pathlib import Path
@@ -15,13 +16,16 @@ access_logger = logging.getLogger(__name__ + ".access")
 
 PROTOCOL_VERSION = 0
 
+# https uses the printers own certificate. mqtt and the camera use the same one
+TLS_CERT = "/usr/etc/ssl/certs/ssl-cert-bbl.pem"
+TLS_KEY = "/usr/etc/ssl/private/ssl-priv-bbl.pem"
+
 class HTTPService():
     def __init__(self, daemon, **kwargs):
         self.daemon = daemon
         self.daemon.settings.on("http.enabled", lambda: asyncio.create_task(self.sync_startstop()))
         self.router = daemon.router
         self.runner = None
-        self.site = None
         self.app = web.Application()
         
         if x1plus.utils.is_emulating():
@@ -53,7 +57,7 @@ class HTTPService():
                 method = pkt['params']['method']
                 params = pkt['params']['params']
             except Exception as e:
-                pkt['error'] = {'code': -32602, 'message': str(e)}
+                rv['error'] = {'code': -32602, 'message': str(e)}
                 await ws.send_json(rv)
                 return
             dmsg = new_method_call(addr, method, 's', (json.dumps(params), ))
@@ -63,47 +67,28 @@ class HTTPService():
             else:
                 rv['result'] = json.loads(reply.body[0])
         else:
-            pkt['error'] = {'code': -32601, 'message': 'method not found'}
+            rv['error'] = {'code': -32601, 'message': 'method not found'}
         await ws.send_json(rv)
 
     async def websocket_main(self, ws):
         "Once a websocket has authenticated, this implements the main loop."
-        
-        with self.daemon.mqtt.request_messages() as requestq, self.daemon.mqtt.report_messages() as reportq:
-            ws_future = None
-            requestq_future = None
-            reportq_future = None
-            
+
+        async def forward(q, topic):
             while True:
-                # XXX: This is sort of unpleasant and really could use to be
-                # refactored...  but it work.
+                payload = await q.get()
+                await ws.send_json({'jsonrpc': '2.0', 'method': 'mqtt.notify', 'params': { 'topic': topic, 'payload': payload } })
 
-                if ws_future == None:
-                    ws_future = asyncio.ensure_future(anext(ws)) # no await!
-                if requestq_future == None:
-                    requestq_future = asyncio.ensure_future(requestq.get()) # no await!
-                if reportq_future == None:
-                    reportq_future = asyncio.ensure_future(reportq.get()) # no await!
-                
-                await asyncio.wait((ws_future, requestq_future, reportq_future, ), return_when=asyncio.FIRST_COMPLETED)
-
-                if ws_future.done():
-                    try:
-                        msg = ws_future.result()
-                    except StopAsyncIteration:
-                        break
-                    await self.websocket_handle_msg(ws, msg)
-                    ws_future = None
-
-                if requestq_future.done():
-                    request = requestq_future.result()
-                    await ws.send_json({'jsonrpc': '2.0', 'method': 'mqtt.notify', 'params': { 'topic': 'request', 'payload': request } })
-                    requestq_future = None
-
-                if reportq_future.done():
-                    report = reportq_future.result()
-                    await ws.send_json({'jsonrpc': '2.0', 'method': 'mqtt.notify', 'params': { 'topic': 'report', 'payload': report } })
-                    reportq_future = None
+        with self.daemon.mqtt.request_messages() as requestq, self.daemon.mqtt.report_messages() as reportq:
+            # Cleans up the forwarders when the websocket closes. If one is left running x1plusd stops working
+            try:
+                async with asyncio.TaskGroup() as tg:
+                    forwarders = [tg.create_task(forward(requestq, 'request')), tg.create_task(forward(reportq, 'report'))]
+                    async for msg in ws:
+                        await self.websocket_handle_msg(ws, msg)
+                    for t in forwarders:
+                        t.cancel()
+            except ExceptionGroup as eg:  # Unwrap it so the log shows the real error
+                raise eg.exceptions[0]
     
     async def route_websocket(self, request):
         ws = web.WebSocketResponse(autoping=True, heartbeat=10)
@@ -152,21 +137,24 @@ class HTTPService():
     async def sync_startstop(self):
         enabled = self.daemon.settings.get("http.enabled", False)
         
-        if self.site and not enabled:
-            await self.site.stop()
-            self.site = None
-        
         if self.runner and not enabled:
-            await self.runner.cleanup()
+            await self.runner.cleanup()  # Also stops both ports
             self.runner = None
         
         if enabled and not self.runner:
             self.runner = web.AppRunner(self.app, access_log=access_logger, logger=logger)
             await self.runner.setup()
-        
-        if enabled and not self.site:
             bind_addr = self.daemon.settings.get("http.bind.addr", "0.0.0.0")
-            bind_port = self.daemon.settings.get("http.bind.port", 80)
-            self.site = web.TCPSite(self.runner, bind_addr, bind_port)
-            await self.site.start()
-            logger.info(f"X1Plusd httpd is running on {bind_addr}:{bind_port}")
+
+            # Keep plain http as a fallback if https doesnt work
+            site = web.TCPSite(self.runner, bind_addr, self.daemon.settings.get("http.bind.port", 80))
+            await site.start()
+            logger.info(f"X1Plusd httpd is running on {site.name}")
+            try:  # If https cant start plain http still works
+                ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                ssl_context.load_cert_chain(TLS_CERT, TLS_KEY)
+                site = web.TCPSite(self.runner, bind_addr, self.daemon.settings.get("http.bind.https_port", 443), ssl_context=ssl_context)
+                await site.start()
+                logger.info(f"X1Plusd httpd is running on {site.name}")
+            except (OSError, ssl.SSLError) as e:
+                logger.error(f"HTTPS not started ({e}); plain HTTP only")
