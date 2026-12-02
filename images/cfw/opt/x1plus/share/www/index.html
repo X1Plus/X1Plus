@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X1Plus</title>
+<style>
+:root { color-scheme: light dark; --bg: #f4f5f7; --card: #fff; --ink: #1c1e21; --muted: #5f6670; --line: #dde0e4; --link: #2f6fb0; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16181b; --card: #202327; --ink: #e8eaed; --muted: #9aa1a9; --line: #33373c; --link: #7fb2e5; }
+}
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 520px; margin: 16px; padding: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; text-align: center; }
+svg { width: 96px; height: 96px; }
+h1 { margin: 8px 0 4px; font-size: 28px; }
+p { margin: 12px 0; color: var(--muted); }
+nav { margin-top: 24px; display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+a { color: var(--link); text-decoration: none; font-weight: 600; }
+a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 135.47 135.47" aria-hidden="true">
+    <defs>
+      <linearGradient id="g" x1="44.59" y1="23.02" x2="104.46" y2="154.14" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ec6e6e"/><stop offset=".2" stop-color="#e1dc84"/><stop offset=".37" stop-color="#7be583"/>
+        <stop offset=".53" stop-color="#60e1e1"/><stop offset=".75" stop-color="#8b8be3"/><stop offset=".88" stop-color="#ab8ce7"/><stop offset="1" stop-color="#e89ce5"/>
+      </linearGradient>
+      <linearGradient id="gp" href="#g" x1="44.59" y1="23.02" x2="111.77" y2="145.06" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1,-0.364,0,1,0,36.31)"/>
+    </defs>
+    <g transform="translate(-2.28) matrix(0.886,0,0,0.886,-12.61,-12.03)" stroke="#d0d0d0" stroke-width="1.56">
+      <path fill="url(#g)" d="M34.88 107.17V16.16h51.14v70.26z"/>
+      <path fill="url(#g)" d="M34.88 163.84v-44.73l51.15-20.74v65.47z"/>
+      <path fill="url(#gp)" d="M91.37 85.81l26.48-10.74V48.42l8.82-3.58v26.65l24.9-10.1v8.82l-24.9 10.1v27.85l-8.82 3.58V83.89L91.37 94.64z"/>
+    </g>
+  </svg>
+  <h1>X1Plus</h1>
+  <p>This printer is running X1Plus, custom firmware for the <br> Bambu Lab X1 Carbon</p>
+  <p>This web server is for apps and plugins that connect to the printer, <br> or a webUI if you choose.</p>
+  <nav>
+    <a href="https://github.com/X1Plus/X1Plus/wiki">Docs</a>
+    <a href="https://github.com/X1Plus/X1Plus">GitHub</a>
+    <a href="https://discord.gg/4SfCufp6SB">Discord</a>
+  </nav>
+</main>
+</body>
+</html>

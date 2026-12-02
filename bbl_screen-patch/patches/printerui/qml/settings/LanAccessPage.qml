@@ -323,6 +323,46 @@ Item {
                     to: 360
                 }
             }
+
+            ZLineSplitter {
+                Layout.fillWidth: true
+                Layout.columnSpan: 2
+                Layout.topMargin: 20
+                Layout.bottomMargin: 10
+                alignment: Qt.AlignTop
+                padding: 24
+                color: Colors.gray_300
+            }
+
+            /*** HTTP ***/
+
+            Text {
+                Layout.fillWidth: true
+                font: Fonts.body_28
+                color: Colors.gray_100
+                wrapMode: Text.Wrap
+                text: enableHttpSw.dynamicChecked ? qsTr("Web server (HTTP/HTTPS) is enabled.") : qsTr("Web server (HTTP/HTTPS) is disabled.")
+            }
+
+            ZSwitchButton {
+                id: enableHttpSw
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                dynamicChecked: !!X1Plus.Settings.get("http.enabled", false)
+                onToggled: {
+                    X1Plus.Settings.put("http.enabled", checked)
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                font: Fonts.body_26
+                color: Colors.gray_200
+                wrapMode: Text.Wrap
+                visible: enableHttpSw.dynamicChecked
+                text: X1Plus.Settings.get("http.password", null) == null ? qsTr("Login: LAN access code, or set a password with the X1Plus command line.") :
+                      X1Plus.Settings.get("http.password", null) == ""   ? qsTr("Login: no password.  Be careful!") :
+                                                                           qsTr("Login: custom password, set with the X1Plus command line.");
+            }
         }
     }
 }
