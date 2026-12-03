@@ -107,12 +107,6 @@
 +        
 +        DeviceInfoItem { title: qsTr("WiFi driver"); value: ((legacyWifiDriver) ? qsTr("Legacy") : qsTr("X1Plus")) + (wifiPendingReboot ? qsTr(" (reboot needed)") : "")
 +            function onClicked() { toggleWifiDriver() }
-+        }
-+        
-+        DeviceInfoItem {
-+            title: qsTr("MC firmware version");
-+            value: X1Plus.Settings.get("mc.use_legacy_fw", false) ? qsTr("Legacy") : qsTr("X1Plus")
-+            function onClicked() { toggleMcFirmware() }
          }
 -//        DeviceInfoItem { title: qsTr("Certification"); value: ""
 -//            function onClicked() { certPanel.visible = true }
@@ -121,6 +115,12 @@
 -            property var onClicked: exportLog }
 -        DeviceInfoItem { title: qsTr("Restore Factory Settings"); value: ""
 -            property var onClicked: restoreFactorySettings }
++        
++        DeviceInfoItem {
++            title: qsTr("MC firmware version");
++            value: X1Plus.Settings.get("mc.use_legacy_fw", false) ? qsTr("Legacy") : qsTr("X1Plus")
++            function onClicked() { toggleMcFirmware() }
++        }
 +            
      }
  
@@ -201,7 +201,11 @@
 +        var mcMessage = X1Plus.Settings.get("mc.use_legacy_fw", false) ?
 +                        qsTr("X1Plus is currently configured to use legacy MC firmware that does not support AMS 2 or AMS HT.  Switch back to modern firmware?") :
 +                        qsTr("X1Plus is currently configured to use the new-style MC firmware that supports AMS 2 and AMS HT.  If you're running into problems, you can try using the legacy MC firmware.  Switch to legacy MC FW?  (If this helps, please report the issue.)");
-+        dialogStack.popupDialog("TextConfirm", {
+         dialogStack.popupDialog("TextConfirm", {
+-                             name: "Format storage",
+-                             text: qsTr("Data cannot be recovered after formatting the SD Card. Are you sure you want to format?"),
+-                             titles: [qsTr("Format"), qsTr("Cancel")],
+-                             onYes: format
 +                                        name: "MC firmware fallback",
 +                                        text: mcMessage,
 +                                        titles: [qsTr("Cancel") /* YES */, qsTr("Yes") /* NO */],
@@ -212,11 +216,7 @@
 +
 +
 +    function triggerName() {
-         dialogStack.popupDialog("TextConfirm", {
--                             name: "Format storage",
--                             text: qsTr("Data cannot be recovered after formatting the SD Card. Are you sure you want to format?"),
--                             titles: [qsTr("Format"), qsTr("Cancel")],
--                             onYes: format
++        dialogStack.popupDialog("TextConfirm", {
 +                             name: "Device name",
 +                             text: qsTr("To change the name of your device, please use the slicer or the Bambu app."),
 +                             type: TextConfirm.CONFIRM
@@ -269,8 +269,8 @@
          }
 -    }
 +    }*/
-+
  
++
 +    
      MarginPanel {
          id: ctrlPanel
@@ -479,7 +479,7 @@
 +                }
 +            }
          }
-
+ 
          MarginPanel {
 -            id: formatSD
 -            width: 187
@@ -567,7 +567,7 @@
                  }
              }
          }
-@@ -255,10 +471,10 @@
+@@ -255,10 +522,10 @@
          MarginPanel {
              id: lanOnly
              width: 426
@@ -581,7 +581,7 @@
              color: Colors.gray_600
              radius: 15
              marginColor: "transparent"
-@@ -266,30 +482,45 @@
+@@ -266,30 +533,45 @@
              Text {
                  id: lanOnlyText
                  anchors.top: parent.top
@@ -641,7 +641,7 @@
                                              if (!RecordManager.rtspServerOn) {
                                                  dialogStack.popupDialog(
                                                              "TextConfirm", {
-@@ -297,103 +528,48 @@
+@@ -297,103 +579,51 @@
                                                                  text: qsTr("Do you need to open LAN Mode Liveview?"),
                                                                  defaultButton: 0,
                                                                  onYes: function() {
@@ -652,8 +652,7 @@
                                              }
 +                                        },
 +                                        onNo: function() {
-+                                            currentIndex = 0;
-+                                            choiseTapped();
++                                            currentIndex = expectedIndex;
                                          }
                                      })
                      } else {
@@ -663,7 +662,8 @@
 +                                        name: "Enter shield mode",
 +                                        text: qsTr("X1Plus Shield Mode is an enhancement to LAN mode that uses iptables to block outbound connections from the printer.  You will still be able to connect to the printer via FTP and MQTT, but the printer will not be able to download toolhead firmware.  Enabling shield mode requires restarting your printer.  Enable now?"),
 +                                        defaultButton: 0,
-+                                        titles :[ qsTr("Enable shield and restart"), qsTr("Enable LAN mode only") ],
++                                        type: TextConfirm.YES_NO_CANCEL,
++                                        titles :[ qsTr("Enable shield and restart"), qsTr("Enable LAN mode only"), qsTr("Cancel") ],
 +                                        onYes: function() {
 +                                            setShield(true);
 +                                            NetworkManager.isLanOnly = true;
@@ -672,6 +672,9 @@
 +                                        onNo: function() {
 +                                            currentIndex = 1;
 +                                            choiseTapped();
++                                        },
++                                        onCancel: function() {
++                                            currentIndex = expectedIndex;
 +                                        }
 +                                    })
                      }
@@ -771,7 +774,7 @@
              }
          }
      }
-@@ -404,7 +612,9 @@
+@@ -404,7 +634,9 @@
          anchors.right: parent.right
          anchors.top: parent.top
          anchors.bottom: parent.bottom
@@ -782,7 +785,7 @@
          radius: 15
          color: Colors.gray_600
  
-@@ -418,6 +628,8 @@
+@@ -418,6 +650,8 @@
              delegate: infoComp
          }
  
@@ -791,7 +794,7 @@
          SimplePager {
              visible: infoList
              anchors.right: parent.right
-@@ -428,6 +608,7 @@
+@@ -428,6 +662,7 @@
              btnType: ZButtonAppearance.Secondary
              onStepTo: infoList.contentY = position
          }
@@ -799,7 +802,7 @@
      }
  
      PopupPad {
-@@ -581,6 +794,114 @@
+@@ -581,6 +816,114 @@
  
      }
  
@@ -914,7 +917,7 @@
      function setResolution(res)
      {
          if(res === RecordManager.resolution)
-@@ -607,4 +896,41 @@
+@@ -607,4 +950,41 @@
              }
          }
      }
