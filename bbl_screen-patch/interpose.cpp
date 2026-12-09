@@ -101,6 +101,23 @@ void mocdump() {
 }
 #endif
 
+// Reads one file out of a zip, capped so a broken file can't eat all the memory
+static QByteArray _zipRead(const QString &path, const QString &name, int maxBytes) {
+    QByteArray data;
+    const int cap = maxBytes > 0 ? maxBytes : 16 * 1024 * 1024;
+    unzFile zf = unzOpen64(path.toUtf8().constData());
+    if (!zf) return data;
+    if (unzLocateFile(zf, name.toUtf8().constData(), 1) == UNZ_OK && unzOpenCurrentFile(zf) == UNZ_OK) {
+        char buf[8192];
+        int n;
+        while (data.size() < cap && (n = unzReadCurrentFile(zf, buf, qMin((int)sizeof(buf), cap - data.size()))) > 0)
+            data.append(buf, n);
+        unzCloseCurrentFile(zf);
+    }
+    unzClose(zf);
+    return data;
+}
+
 class X1PlusNativeClass : public QObject {
     Q_OBJECT
 
@@ -284,6 +301,32 @@ eject:
             result.append(obj);
         }
         return QJsonDocument(result).toJson(QJsonDocument::Compact);
+    }
+
+    // Lists the files inside a zip, the USB tab uses it to read .3mf files
+    Q_INVOKABLE QStringList zipList(QString path) {
+        QStringList names;
+        unzFile zf = unzOpen64(path.toUtf8().constData());
+        if (!zf) return names;
+        if (unzGoToFirstFile(zf) == UNZ_OK) {
+            do {
+                char name[512] = {};
+                if (unzGetCurrentFileInfo64(zf, nullptr, name, sizeof(name) - 1, nullptr, 0, nullptr, 0) == UNZ_OK)
+                    names << QString::fromUtf8(name);
+            } while (unzGoToNextFile(zf) == UNZ_OK);
+        }
+        unzClose(zf);
+        return names;
+    }
+
+    // Reads one file out of a zip as text, like readFile. maxBytes only reads the start of it
+    Q_INVOKABLE QString zipReadFile(QString path, QString name, int maxBytes = 0) {
+        return QString::fromUtf8(_zipRead(path, name, maxBytes));
+    }
+
+    // Same thing as base64, for the plate pictures
+    Q_INVOKABLE QString zipReadFileBase64(QString path, QString name) {
+        return QString::fromLatin1(_zipRead(path, name, 0).toBase64());
     }
 
     Q_INVOKABLE void vncEnable(int enabled) {
