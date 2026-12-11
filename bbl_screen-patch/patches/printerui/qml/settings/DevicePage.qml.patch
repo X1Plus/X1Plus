@@ -69,7 +69,7 @@
              property var onClicked: triggerVersion
          }
          DeviceInfoItem { title: qsTr("Video"); value: models[number]
-@@ -56,79 +92,133 @@
+@@ -56,79 +92,134 @@
                  }
                  choisePad.popupFor()
              } }
@@ -94,7 +94,8 @@
 +            value: ["Slicer",
 +                    RecordManager.rtspServerOn ? "RTSP" : "",
 +                    X1Plus.Settings.get("ssh.enabled", false) ? "SSH" : "",
-+                    X1Plus.Settings.get("vnc.enabled", false) ? "VNC" : ""
++                    X1Plus.Settings.get("vnc.enabled", false) ? "VNC" : "",
++                    X1Plus.Settings.get("http.enabled", false) ? "Web" : ""
 +                   ].filter(a => a)
 +                    .join(", ") || qsTr("Off")
 +            function onClicked() { pageStack.push("LanAccessPage.qml") }
@@ -107,12 +108,6 @@
 +        
 +        DeviceInfoItem { title: qsTr("WiFi driver"); value: ((legacyWifiDriver) ? qsTr("Legacy") : qsTr("X1Plus")) + (wifiPendingReboot ? qsTr(" (reboot needed)") : "")
 +            function onClicked() { toggleWifiDriver() }
-+        }
-+        
-+        DeviceInfoItem {
-+            title: qsTr("MC firmware version");
-+            value: X1Plus.Settings.get("mc.use_legacy_fw", false) ? qsTr("Legacy") : qsTr("X1Plus")
-+            function onClicked() { toggleMcFirmware() }
          }
 -//        DeviceInfoItem { title: qsTr("Certification"); value: ""
 -//            function onClicked() { certPanel.visible = true }
@@ -121,6 +116,12 @@
 -            property var onClicked: exportLog }
 -        DeviceInfoItem { title: qsTr("Restore Factory Settings"); value: ""
 -            property var onClicked: restoreFactorySettings }
++        
++        DeviceInfoItem {
++            title: qsTr("MC firmware version");
++            value: X1Plus.Settings.get("mc.use_legacy_fw", false) ? qsTr("Legacy") : qsTr("X1Plus")
++            function onClicked() { toggleMcFirmware() }
++        }
 +            
      }
  
@@ -201,7 +202,11 @@
 +        var mcMessage = X1Plus.Settings.get("mc.use_legacy_fw", false) ?
 +                        qsTr("X1Plus is currently configured to use legacy MC firmware that does not support AMS 2 or AMS HT.  Switch back to modern firmware?") :
 +                        qsTr("X1Plus is currently configured to use the new-style MC firmware that supports AMS 2 and AMS HT.  If you're running into problems, you can try using the legacy MC firmware.  Switch to legacy MC FW?  (If this helps, please report the issue.)");
-+        dialogStack.popupDialog("TextConfirm", {
+         dialogStack.popupDialog("TextConfirm", {
+-                             name: "Format storage",
+-                             text: qsTr("Data cannot be recovered after formatting the SD Card. Are you sure you want to format?"),
+-                             titles: [qsTr("Format"), qsTr("Cancel")],
+-                             onYes: format
 +                                        name: "MC firmware fallback",
 +                                        text: mcMessage,
 +                                        titles: [qsTr("Cancel") /* YES */, qsTr("Yes") /* NO */],
@@ -212,11 +217,7 @@
 +
 +
 +    function triggerName() {
-         dialogStack.popupDialog("TextConfirm", {
--                             name: "Format storage",
--                             text: qsTr("Data cannot be recovered after formatting the SD Card. Are you sure you want to format?"),
--                             titles: [qsTr("Format"), qsTr("Cancel")],
--                             onYes: format
++        dialogStack.popupDialog("TextConfirm", {
 +                             name: "Device name",
 +                             text: qsTr("To change the name of your device, please use the slicer or the Bambu app."),
 +                             type: TextConfirm.CONFIRM
@@ -263,14 +264,14 @@
          var export_ = function(index) {
  //            if (!DeviceManager.exportSystemLog())
  //                return
-@@ -173,81 +263,258 @@
+@@ -173,81 +264,258 @@
                                          onYes: restore
                                      })
          }
 -    }
 +    }*/
-+
  
++
 +    
      MarginPanel {
          id: ctrlPanel
@@ -479,7 +480,7 @@
 +                }
 +            }
          }
-
+ 
          MarginPanel {
 -            id: formatSD
 -            width: 187
@@ -567,7 +568,7 @@
                  }
              }
          }
-@@ -255,10 +471,10 @@
+@@ -255,10 +523,10 @@
          MarginPanel {
              id: lanOnly
              width: 426
@@ -581,7 +582,7 @@
              color: Colors.gray_600
              radius: 15
              marginColor: "transparent"
-@@ -266,30 +482,45 @@
+@@ -266,30 +534,45 @@
              Text {
                  id: lanOnlyText
                  anchors.top: parent.top
@@ -641,7 +642,7 @@
                                              if (!RecordManager.rtspServerOn) {
                                                  dialogStack.popupDialog(
                                                              "TextConfirm", {
-@@ -297,103 +528,48 @@
+@@ -297,103 +580,48 @@
                                                                  text: qsTr("Do you need to open LAN Mode Liveview?"),
                                                                  defaultButton: 0,
                                                                  onYes: function() {
@@ -771,7 +772,7 @@
              }
          }
      }
-@@ -404,7 +612,9 @@
+@@ -404,7 +632,9 @@
          anchors.right: parent.right
          anchors.top: parent.top
          anchors.bottom: parent.bottom
@@ -782,7 +783,7 @@
          radius: 15
          color: Colors.gray_600
  
-@@ -418,6 +628,8 @@
+@@ -418,6 +648,8 @@
              delegate: infoComp
          }
  
@@ -791,7 +792,7 @@
          SimplePager {
              visible: infoList
              anchors.right: parent.right
-@@ -428,6 +608,7 @@
+@@ -428,6 +660,7 @@
              btnType: ZButtonAppearance.Secondary
              onStepTo: infoList.contentY = position
          }
@@ -799,7 +800,7 @@
      }
  
      PopupPad {
-@@ -581,6 +794,114 @@
+@@ -581,6 +814,114 @@
  
      }
  
@@ -914,7 +915,7 @@
      function setResolution(res)
      {
          if(res === RecordManager.resolution)
-@@ -607,4 +896,41 @@
+@@ -607,4 +948,41 @@
              }
          }
      }

@@ -26,6 +26,7 @@ class HTTPService():
         self.daemon.settings.on("http.enabled", lambda: asyncio.create_task(self.sync_startstop()))
         self.router = daemon.router
         self.runner = None
+        self.startstop_lock = asyncio.Lock()
         self.app = web.Application()
         
         if x1plus.utils.is_emulating():
@@ -33,7 +34,9 @@ class HTTPService():
         else:
             static_path = "/opt/x1plus/share/www"
         logger.info(f"x1plus httpd will serve from {static_path}")
-        self.app.add_routes([web.get('/hello', self.route_hello), web.get('/ws', self.route_websocket), web.static("/", static_path)])
+        # Show index.html when someone opens the printers ip in a browser. Without it they get a 403
+        index = Path(static_path) / "index.html"
+        self.app.add_routes([web.get('/', lambda request: web.FileResponse(index)), web.get('/hello', self.route_hello), web.get('/ws', self.route_websocket), web.static("/", static_path)])
     
     async def route_hello(self, request):
         return web.Response(text="Hello, world")
@@ -135,12 +138,17 @@ class HTTPService():
         await self.sync_startstop()
 
     async def sync_startstop(self):
+        # Stopping waits for open websockets to close. If the setting changes again meanwhile it waits here and then uses the newest one
+        async with self.startstop_lock:
+            await self._sync_startstop()
+
+    async def _sync_startstop(self):
         enabled = self.daemon.settings.get("http.enabled", False)
-        
+
         if self.runner and not enabled:
             await self.runner.cleanup()  # Also stops both ports
             self.runner = None
-        
+
         if enabled and not self.runner:
             self.runner = web.AppRunner(self.app, access_log=access_logger, logger=logger)
             await self.runner.setup()

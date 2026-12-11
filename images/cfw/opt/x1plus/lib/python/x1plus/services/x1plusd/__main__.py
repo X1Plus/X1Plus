@@ -20,6 +20,10 @@ logger.addHandler(ch)
 
 
 def exceptions(loop, ctx):
+    # aiohttp sends its ping in a task nobody waits on. If the client already left the ping fails and that used to stop x1plusd
+    task = ctx.get('future')
+    if isinstance(ctx.get('exception'), ConnectionResetError) and isinstance(task, asyncio.Task) and task.get_coro().__qualname__ == 'WebSocketWriter.ping':
+        return
     logger.error(f"exception in coroutine: {ctx['message']} {ctx.get('exception', '')}")
     loop.default_exception_handler(ctx)
     try:
