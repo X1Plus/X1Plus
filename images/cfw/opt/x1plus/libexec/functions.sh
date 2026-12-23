@@ -11,7 +11,7 @@ x1p_get_setting() {
     # Used to check if an x1plus setting is set
     # $1 - required - json setting name (jq format, so "test.flag" for nested stuff)
     # $2 - optional - flag file check path (legacy, do not use for new settings!)
-    # response: exit code 1 on false, exit code 1 on true
+    # response: exit code 0 on true, exit code 1 on false (or if settings.json is unreadable)
 
     SETTING_JSON_FILE="/mnt/sdcard/x1plus/printers/$(x1p_sn)/settings.json"
     LEGACY_FLAGFILE_PATH="/mnt/sdcard/x1plus/printers/$(x1p_sn)/"
@@ -19,10 +19,12 @@ x1p_get_setting() {
     # First try the settings JSON file if it exists (this is always source of truth if it exists)
     if [ -f "${SETTING_JSON_FILE}" ]; then
         # Read our JSON file, default to false if unset
-        SETTING_VALUE=$(jq ".\"${1}\" // false" ${SETTING_JSON_FILE})
+        SETTING_VALUE=$(jq ".\"${1}\" // false" ${SETTING_JSON_FILE}) || SETTING_VALUE=""
         if [ "${SETTING_VALUE}" == "true" ]; then
             return 0
-        elif [ "${SETTING_VALUE}" == "false" ]; then
+        elif [ "${SETTING_VALUE}" == "false" ] || [ -z "${SETTING_VALUE}" ]; then
+            # jq gives us nothing if settings.json is empty or corrupt. That has to
+            # count as unset, or every setting (including boot.dump_emmc!) looks enabled.
             return 1
         else
             # Currently unused, BUT if you request something that's not a boolean, just pass it through and exit 0

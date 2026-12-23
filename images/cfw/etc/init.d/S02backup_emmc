@@ -17,9 +17,15 @@ _clear_flag() {
     # the flag reset on it's own if we are moved to settings.json
     [ -f "/mnt/sdcard/x1plus/printers/${DEVICE_SN}/dump-emmc" ] && rm /mnt/sdcard/x1plus/printers/${DEVICE_SN}/dump-emmc
     if [ -f "/mnt/sdcard/x1plus/printers/${DEVICE_SN}/settings.json" ]; then
-        TMPSETTINGS=$(mktemp)
-        jq ".\"boot.dump_emmc\" = false" /mnt/sdcard/x1plus/printers/${DEVICE_SN}/settings.json > "${TMPSETTINGS}"
-        mv "${TMPSETTINGS}" /mnt/sdcard/x1plus/printers/${DEVICE_SN}/settings.json
+        # Same filesystem as settings.json, so that the mv is atomic
+        TMPSETTINGS="/mnt/sdcard/x1plus/printers/${DEVICE_SN}/settings.json.emmctmp"
+        if jq ".\"boot.dump_emmc\" = false" /mnt/sdcard/x1plus/printers/${DEVICE_SN}/settings.json > "${TMPSETTINGS}"; then
+            sync # Ensure our changed file is saved
+            mv "${TMPSETTINGS}" /mnt/sdcard/x1plus/printers/${DEVICE_SN}/settings.json
+            sync # The dump takes a while, so commit this in case we lose power during it
+        else
+            rm -f "${TMPSETTINGS}" # Keep the old settings rather than a partial file
+        fi
     fi
 }
 

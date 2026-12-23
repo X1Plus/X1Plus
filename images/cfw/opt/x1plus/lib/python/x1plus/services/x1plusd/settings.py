@@ -101,7 +101,21 @@ class SettingsService(X1PlusDBusService):
             f.flush()
             os.fsync(f.fileno())
 
-        os.replace(self.filename + ".new", self.filename)
+            os.replace(self.filename + ".new", self.filename)
+
+            # The rename itself also has to reach the disk, or a power cycle
+            # shortly after changing a setting loses the change.  On FAT, a
+            # file's size and location live in its directory entry, so sync
+            # the file again now that it has a new one, and then the directory.
+            try:
+                os.fsync(f.fileno())
+                dirfd = os.open(os.path.dirname(self.filename), os.O_RDONLY)
+                try:
+                    os.fsync(dirfd)
+                finally:
+                    os.close(dirfd)
+            except OSError as e:
+                logger.warning(f"settings were saved, but could not be synced to disk ({e})")
 
     def get(self, *args):
         "For internal consumers in x1plusd, returns the value of a setting."
