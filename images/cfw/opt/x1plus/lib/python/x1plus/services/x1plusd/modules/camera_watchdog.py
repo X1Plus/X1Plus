@@ -97,8 +97,6 @@ SYSLOG_TAIL_BYTES     = 256 * 1024
 RECORD_DIR            = "/mnt/sdcard/ipcam"
 PRESERVE_DIR          = "/mnt/sdcard/x1plus/preserved_recordings"
 DEFAULT_PRESERVE_KEEP = 5
-# ipcam records ~5 min segments, so the one that was open at print start began up to this long before it.
-SEGMENT_SECONDS       = 330
 FALLBACK_LOOKBACK     = 4 * 3600
 PUSHALL_TIMEOUT       = 10
 PRINTING_STATES       = ("PREPARE", "RUNNING", "PAUSE", "SLICING")
@@ -157,31 +155,34 @@ def _encoder_failures(pid):
     return tail.count(f"ipcam[{pid}]: mpp_buffer: mpp_buffer_create failed")
 
 
-# Start time from ipcam-record.YYYY-MM-DD_HH-MM-SS.N.mp4, in the printer's local time
-def _segment_start(name):
-    try:
-        return time.mktime(time.strptime(name.split(".")[1], "%Y-%m-%d_%H-%M-%S"))
-    except (IndexError, ValueError):
-        return None
-
-
 def _preserve_segments(start, end, label, keep):
     """
-    Move the recording segments covering [start, end) out of ipcam's rotation.
+    Move the recording segments covering [start, end] out of ipcam's rotation.
     A rename on the same card, so it's instant and costs no space. Keeps the newest `keep` events.
+
+    Segments are picked by modification time (when ipcam last wrote them), not by
+    the time in their names: the names are in ipcam's local time and x1plusd may
+    not have the same TZ. Any segment last written after the print started
+    overlaps the print, including the one that was already open when it began.
     """
+    picked = []
     try:
-        names = sorted(n for n in os.listdir(RECORD_DIR) if n.startswith("ipcam-record.") and n.endswith(".mp4"))
+        for n in os.listdir(RECORD_DIR):
+            if not (n.startswith("ipcam-record.") and n.endswith(".mp4")):
+                continue
+            st = os.stat(os.path.join(RECORD_DIR, n))
+            if st.st_size > 0 and start <= st.st_mtime <= end:
+                picked.append((st.st_mtime, n))
     except OSError as e:
         logger.warning(f"cannot list {RECORD_DIR}: {e}")
         return
-    picked = [n for n in names if (t := _segment_start(n)) is not None and start - SEGMENT_SECONDS <= t < end]
+    picked = [n for _, n in sorted(picked)]
     if not picked:
         logger.info("no recording segments for this print, nothing to preserve")
         return
 
     safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in label)[:60] or "print"
-    dest = os.path.join(PRESERVE_DIR, time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(end)) + "_" + safe)
+    dest = os.path.join(PRESERVE_DIR, time.strftime("%Y-%m-%d_%H-%M-%SZ", time.gmtime(end)) + "_" + safe)
     os.makedirs(os.path.join(dest, "thumbnail"), exist_ok=True)
     moved = 0
     for n in picked:
@@ -206,8 +207,8 @@ def _preserve_segments(start, end, label, keep):
     with open(os.path.join(dest, "README.txt"), "w") as f:
         f.write(f"ipcam was restarted mid-print by camera_watchdog.\n"
                 f"Print: {label}\n"
-                f"Print started: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(start))}\n"
-                f"ipcam restarted: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(end))}\n"
+                f"Print started: {time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime(start))}\n"
+                f"ipcam restarted: {time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime(end))}\n"
                 f"start_epoch={int(start)}\n"
                 f"restart_epoch={int(end)}\n"
                 f"These {moved} continuous-recording segments cover the print up to the restart.\n"
@@ -370,15 +371,32 @@ class CameraWatchdog:
         logger.info("no print status from MQTT, not preserving recordings")
         return None
 
+    @staticmethod
+    def _print_start(status, now):
+        """When the running print started, as an epoch, or None"""
+        try:
+            start = float(status.get("gcode_start_time") or 0)
+            if 0 < start < now:
+                return start
+        except (TypeError, ValueError):
+            pass
+        # X1 reports don't carry gcode_start_time. The gcode file is unpacked
+        # a few seconds before the print starts, so its mtime is close enough.
+        try:
+            start = os.path.getmtime(status.get("gcode_file") or "")
+            if 0 < start < now:
+                return start
+        except (OSError, TypeError):
+            pass
+        return None
+
     async def _preserve_print_so_far(self, status):
         if status.get("gcode_state") not in PRINTING_STATES:
             return
         now = time.time()
-        try:
-            start = float(status.get("gcode_start_time") or 0)
-        except (TypeError, ValueError):
-            start = 0
-        if not 0 < start < now:
+        start = self._print_start(status, now)
+        if start is None:
+            logger.info(f"no print start time, keeping the last {FALLBACK_LOOKBACK // 3600}h of recordings")
             start = now - FALLBACK_LOOKBACK
         label = status.get("subtask_name") or "print"
         try:
